@@ -311,6 +311,11 @@
               <div><h3 class='font-bold text-sm'>Arsip Gambar Jadwal Sekolah</h3><p class='text-[11px] text-slate-400'>Upload foto jadwal mengajar, klinis, BINSA, dll.</p></div>
               <button class='px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm' onclick='openUploadRefModal()'><i class='fa-solid fa-cloud-arrow-up mr-1'></i> Upload</button>
             </div>
+            <div class='grid grid-cols-2 gap-2'>
+              <input class='col-span-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2' id='refSearch' oninput='renderReferensiGrid()' placeholder='Cari judul...' type='search'>
+              <select class='text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2' id='refCategory' onchange='renderReferensiGrid()'></select>
+              <select class='text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2' id='refSort' onchange='setSort(&apos;ref&apos;, this.value); renderReferensiGrid()'><option value='new'>Terbaru di atas</option><option value='old'>Terlama di atas</option><option value='az'>Judul A - Z</option></select>
+            </div>
             <div class='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' id='referensiGridContainer'></div>
           </div>
 
@@ -318,6 +323,11 @@
             <div class='flex justify-between items-center bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm'>
               <div><h3 class='font-bold text-sm'>Catatan Rapat &amp; Pengumuman</h3><p class='text-[11px] text-slate-400'>Catat hasil rapat dinas atau info sekolah.</p></div>
               <button class='px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm' onclick='openCatatanModal()'><i class='fa-solid fa-plus mr-1'></i> Buat Catatan</button>
+            </div>
+            <div class='grid grid-cols-2 gap-2'>
+              <input class='col-span-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2' id='noteSearch' oninput='renderCatatanList()' placeholder='Cari judul...' type='search'>
+              <select class='text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2' id='noteCategory' onchange='renderCatatanList()'></select>
+              <select class='text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2' id='noteSort' onchange='setSort(&apos;note&apos;, this.value); renderCatatanList()'><option value='new'>Terbaru di atas</option><option value='old'>Terlama di atas</option><option value='az'>Judul A - Z</option></select>
             </div>
             <div class='space-y-3' id='catatanListContainer'></div>
           </div>
@@ -536,6 +546,16 @@
       <p class='text-xs text-rose-500 min-h-[16px]' id='pinError'></p>
       <button class='w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold' id='pinButton' type='submit'>Masuk</button>
     </form>
+  </div>
+
+  <div class='fixed inset-0 bg-black/60 hidden flex items-center justify-center p-6' id='modalConfirm' style='z-index:65'>
+    <div class='bg-white dark:bg-slate-900 w-full max-w-xs rounded-2xl p-5 space-y-4 shadow-xl'>
+      <p class='text-sm font-semibold' id='confirmText'></p>
+      <div class='grid grid-cols-2 gap-4'>
+        <button class='py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold' onclick='closeModal(&apos;modalConfirm&apos;)' type='button'>Batal</button>
+        <button class='py-3 rounded-xl bg-rose-600 text-white text-xs font-bold' id='confirmYes' type='button'>Ya, lanjutkan</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -849,13 +869,14 @@
 
     function lockApp() {
       if (!readStore(TOKEN_KEY)) { alert('PIN belum aktif di server.'); return; }
-      if (!confirm('Kunci aplikasi di HP ini? Untuk masuk lagi perlu PIN dan internet.')) return;
-      window.localStorage.removeItem(TOKEN_KEY);
-      window.localStorage.removeItem(CACHE_KEY);
-      appState = { jadwalRutin: [], agendaKhusus: [], siswaLes: [], logLes: [], jurnalSekolah: [], referensiGambar: [], catatanRapat: [], config: { wa_template: DEFAULT_WA_TEMPLATE } };
-      applyPendingChanges();
-      renderAll();
-      showPinScreen('');
+      askConfirm('Kunci aplikasi di HP ini? Untuk masuk lagi perlu PIN dan internet.', function() {
+        window.localStorage.removeItem(TOKEN_KEY);
+        window.localStorage.removeItem(CACHE_KEY);
+        appState = { jadwalRutin: [], agendaKhusus: [], siswaLes: [], logLes: [], jurnalSekolah: [], referensiGambar: [], catatanRapat: [], config: { wa_template: DEFAULT_WA_TEMPLATE } };
+        applyPendingChanges();
+        renderAll();
+        showPinScreen('');
+      });
     }
 
     function pullFromCloud(isSilent) {
@@ -1321,8 +1342,8 @@
                   '<div class="truncate pr-2"><span class="font-semibold text-slate-700 dark:text-slate-200">' + formatDateShort(lg.tanggal) + '</span> • <span class="text-slate-500">' + (lg.materi || 'Les') + '</span></div>' +
                   '<div class="flex items-center gap-2 shrink-0">' +
                     '<span class="font-semibold text-slate-600 dark:text-slate-300">' + formatRupiah(lg.nominal) + '</span>' +
-                    '<button onclick="openEditLogLesModal(\'' + escAttr(lg.id_log) + '\')" class="text-indigo-500 hover:text-indigo-400" title="Edit Sesi"><i class="fa-solid fa-pen"></i></button>' +
-                    '<button onclick="deleteLogLes(\'' + escAttr(lg.id_log) + '\')" class="text-rose-500 hover:text-rose-400" title="Hapus Sesi"><i class="fa-solid fa-trash"></i></button>' +
+                    '<button onclick="openEditLogLesModal(\'' + escAttr(lg.id_log) + '\')" class="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-500" title="Edit Sesi" aria-label="Edit Sesi"><i class="fa-solid fa-pen"></i></button>' +
+                    '<button onclick="deleteLogLes(\'' + escAttr(lg.id_log) + '\')" class="w-9 h-9 ml-2 rounded-lg bg-rose-500/10 text-rose-500" title="Hapus Sesi" aria-label="Hapus Sesi"><i class="fa-solid fa-trash"></i></button>' +
                   '</div>' +
                 '</div>';
               }).join('') +
@@ -1447,26 +1468,28 @@
     }
 
     function deleteLogLes(idLog) {
-      if (!confirm('Hapus catatan sesi les ini?')) return;
-      appState.logLes = (appState.logLes||[]).filter(function(l) { return l.id_log !== idLog; });
-      renderLesTab();
-      renderDesktopRightWidgets();
-      cloudDeleteRow('Log_Les', 'id_log', idLog);
+      askConfirm('Hapus catatan sesi les ini?', function() {
+        appState.logLes = (appState.logLes||[]).filter(function(l) { return l.id_log !== idLog; });
+        renderLesTab();
+        renderDesktopRightWidgets();
+        cloudDeleteRow('Log_Les', 'id_log', idLog);
+      });
     }
 
     function markStudentPaid(idSiswa, namaSiswa) {
-      if (!confirm('Tandai seluruh tagihan ' + namaSiswa + ' sudah LUNAS hari ini?')) return;
-      const today = getTodayStr();
-      (appState.logLes||[]).forEach(function(l) {
-        if (l.id_siswa === idSiswa && l.status_bayar !== 'Lunas') {
-          l.status_bayar = 'Lunas';
-          l.tanggal_bayar = today;
-        }
+      askConfirm('Tandai seluruh tagihan ' + namaSiswa + ' sudah LUNAS hari ini?', function() {
+        const today = getTodayStr();
+        (appState.logLes||[]).forEach(function(l) {
+          if (l.id_siswa === idSiswa && l.status_bayar !== 'Lunas') {
+            l.status_bayar = 'Lunas';
+            l.tanggal_bayar = today;
+          }
+        });
+        updateLocalCache();
+        renderLesTab();
+        renderDesktopRightWidgets();
+        sendApiPost({ action: 'markStudentLogsPaid', idSiswa: idSiswa, tanggalBayar: today });
       });
-      updateLocalCache();
-      renderLesTab();
-      renderDesktopRightWidgets();
-      sendApiPost({ action: 'markStudentLogsPaid', idSiswa: idSiswa, tanggalBayar: today });
     }
 
     function openStudentModal() {
@@ -1619,7 +1642,7 @@
           document.getElementById('catIsi').value = item.isi;
           document.getElementById('catKategori').value = item.kategori;
           document.getElementById('catTanggal').value = item.tanggal || '';
-          document.getElementById('catPinned').checked = item.is_pinned === 'true';
+          document.getElementById('catPinned').checked = isPinned(item);
           if (item.foto_url) {
             stagedCatatanPhoto = item.foto_url;
             document.getElementById('catPhotoPreview').innerHTML = photoImgHtml(item.foto_url, 'w-20 h-20 object-cover rounded-lg cursor-pointer');
@@ -1717,12 +1740,37 @@
       }, function() {});
     }
 
+    function getSort(p) { return readStore('TEACHMATE_SORT_' + p) || 'new'; }
+    function setSort(p, v) { try { window.localStorage.setItem('TEACHMATE_SORT_' + p, v); } catch (e) {} }
+    function isPinned(item) { return String(item.is_pinned).toLowerCase() === 'true'; }
+
+    // Cari + filter kategori + urutkan. Tanggal sama: yang dibuat belakangan dianggap lebih baru (angka di ID)
+    function filterAndSort(prefix, list, idKey) {
+      const catSel = document.getElementById(prefix + 'Category');
+      const current = catSel.value || 'ALL';
+      const cats = Array.from(new Set(list.map(function(x) { return x.kategori; }).filter(Boolean))).sort();
+      catSel.innerHTML = '<option value="ALL">Semua kategori</option>' + cats.map(function(c) { return '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>'; }).join('');
+      catSel.value = cats.indexOf(current) !== -1 ? current : 'ALL';
+      const sort = getSort(prefix);
+      document.getElementById(prefix + 'Sort').value = sort;
+      const q = document.getElementById(prefix + 'Search').value.trim().toLowerCase();
+      function stamp(x) { return Number(String(x[idKey]).replace(/\D/g, '')) || 0; }
+      function newer(a, b) { return String(b.tanggal).localeCompare(String(a.tanggal)) || stamp(b) - stamp(a); }
+      return list.filter(function(x) {
+        return (catSel.value === 'ALL' || x.kategori === catSel.value) &&
+          (!q || (String(x.judul) + ' ' + String(x.isi || '')).toLowerCase().indexOf(q) !== -1);
+      }).sort(function(a, b) {
+        if (sort === 'az') return String(a.judul).localeCompare(String(b.judul), 'id') || newer(a, b);
+        return sort === 'old' ? -newer(a, b) : newer(a, b);
+      });
+    }
+
     function renderReferensiGrid() {
       const container = document.getElementById('referensiGridContainer');
       if (!container) return;
-      const list = appState.referensiGambar || [];
+      const list = filterAndSort('ref', appState.referensiGambar || [], 'id_ref');
       if (list.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-400 col-span-full text-center py-6">Belum ada gambar.</p>';
+        container.innerHTML = '<p class="text-xs text-slate-400 col-span-full text-center py-6">Tidak ada gambar.</p>';
         return;
       }
       container.innerHTML = list.map(function(item) {
@@ -1740,10 +1788,11 @@
     }
 
     function deleteReferensi(id) {
-      if (!confirm('Hapus gambar?')) return;
-      appState.referensiGambar = appState.referensiGambar.filter(function(r) { return r.id_ref !== id; });
-      renderReferensiGrid();
-      cloudDeleteRow('Referensi_Gambar', 'id_ref', id);
+      askConfirm('Hapus gambar?', function() {
+        appState.referensiGambar = appState.referensiGambar.filter(function(r) { return r.id_ref !== id; });
+        renderReferensiGrid();
+        cloudDeleteRow('Referensi_Gambar', 'id_ref', id);
+      });
     }
 
     function saveCatatanRapat() {
@@ -1776,16 +1825,16 @@
     function renderCatatanList() {
       const container = document.getElementById('catatanListContainer');
       if (!container) return;
-      let list = (appState.catatanRapat||[]).slice();
-      list.sort(function(a,b) { return (b.is_pinned==='true') - (a.is_pinned==='true') || String(b.tanggal).localeCompare(String(a.tanggal)); });
+      // Catatan yang disematkan tetap paling atas
+      const list = filterAndSort('note', appState.catatanRapat || [], 'id_catatan').sort(function(a, b) { return isPinned(b) - isPinned(a); });
       if (list.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Belum ada catatan.</p>';
+        container.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Tidak ada catatan.</p>';
         return;
       }
       container.innerHTML = list.map(function(item) {
-        return '<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border '+(item.is_pinned==='true'?'border-indigo-500/50':'border-slate-200 dark:border-slate-800')+' shadow-sm space-y-2">' +
+        return '<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border '+(isPinned(item)?'border-indigo-500/50':'border-slate-200 dark:border-slate-800')+' shadow-sm space-y-2">' +
           '<div class="flex justify-between items-center">' +
-            '<div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-500">'+item.kategori+'</span>'+(item.is_pinned==='true'?'<i class="fa-solid fa-thumbtack text-indigo-500 text-xs"></i>':'')+'</div>' +
+            '<div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-500">'+item.kategori+'</span>'+(isPinned(item)?'<i class="fa-solid fa-thumbtack text-indigo-500 text-xs"></i>':'')+'</div>' +
             '<div class="flex items-center gap-2 text-xs"><span class="text-slate-400">'+(item.tanggal||'')+'</span><button onclick="openCatatanModal(\''+item.id_catatan+'\')" class="text-indigo-500"><i class="fa-solid fa-pen"></i></button><button onclick="deleteCatatan(\''+item.id_catatan+'\')" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></div>' +
           '</div>' +
           '<h4 class="font-bold text-sm">'+item.judul+'</h4>' +
@@ -1796,10 +1845,11 @@
     }
 
     function deleteCatatan(id) {
-      if (!confirm('Hapus catatan?')) return;
-      appState.catatanRapat = appState.catatanRapat.filter(function(c) { return c.id_catatan !== id; });
-      renderCatatanList();
-      cloudDeleteRow('Catatan_Rapat', 'id_catatan', id);
+      askConfirm('Hapus catatan?', function() {
+        appState.catatanRapat = appState.catatanRapat.filter(function(c) { return c.id_catatan !== id; });
+        renderCatatanList();
+        cloudDeleteRow('Catatan_Rapat', 'id_catatan', id);
+      });
     }
 
     // Link Google Drive (/view) adalah halaman web, bukan gambar: ubah ke alamat gambar langsung
@@ -2001,13 +2051,14 @@
 
     function skipJurnal(date, kelas) {
       const label = kelas === '*' ? 'semua kelas' : kelas;
-      if (!confirm('Tandai ' + label + ' pada ' + formatDateIndo(date) + ' tidak perlu jurnal (libur / tidak mengajar)?')) return;
-      const limit = dateStrBack(60);
-      const skip = getJsonConfig('jurnal_skip', []).filter(function(x) { return x.slice(0, 10) >= limit; });
-      skip.push(date + '|' + (kelas === '*' ? '*' : normName(kelas)));
-      setJsonConfig('jurnal_skip', skip);
-      renderTodayDashboard();
-      renderJurnalTab();
+      askConfirm('Tandai ' + label + ' pada ' + formatDateIndo(date) + ' tidak perlu jurnal (libur / tidak mengajar)?', function() {
+        const limit = dateStrBack(60);
+        const skip = getJsonConfig('jurnal_skip', []).filter(function(x) { return x.slice(0, 10) >= limit; });
+        skip.push(date + '|' + (kelas === '*' ? '*' : normName(kelas)));
+        setJsonConfig('jurnal_skip', skip);
+        renderTodayDashboard();
+        renderJurnalTab();
+      });
     }
 
     function missingListHtml(missing) {
@@ -2162,7 +2213,7 @@
       renderJurnalTab();
     }
 
-    function saveJurnalSekolah() {
+    function saveJurnalSekolah(confirmed) {
       if (isSavingPhoto) return;
       const materi = document.getElementById('jurnalMateri').value.trim();
       if (!materi) { alert('Isi materi.'); return; }
@@ -2177,7 +2228,7 @@
       };
       if (!row.tanggal) { alert('Isi tanggal.'); return; }
       const other = findJurnal(row.tanggal, row.kelas);
-      if (other && other.id_jurnal !== row.id_jurnal && !confirm('Kelas ini sudah punya jurnal pada tanggal tersebut. Tetap simpan?')) return;
+      if (other && other.id_jurnal !== row.id_jurnal && confirmed !== true) { askConfirm('Kelas ini sudah punya jurnal pada tanggal tersebut. Tetap simpan?', function() { saveJurnalSekolah(true); }); return; }
       const staged = stagedJurnalPhotos.slice();
       const files = staged.filter(function(p) { return p.file; }).map(function(p) { return p.file; });
       preparePhotos(files, document.getElementById('jurQuality').value, 'btnSaveJur').then(function(urls) {
@@ -2197,11 +2248,13 @@
 
     function deleteJurnal() {
       const id = document.getElementById('jurnalEditId').value;
-      if (!id || !confirm('Hapus jurnal ini? (Foto di Google Drive tidak ikut terhapus.)')) return;
-      appState.jurnalSekolah = (appState.jurnalSekolah || []).filter(function(x) { return x.id_jurnal !== id; });
-      closeModal('modalJurnal');
-      refreshJurnalViews();
-      cloudDeleteRow('Jurnal_Sekolah', 'id_jurnal', id);
+      if (!id) return;
+      askConfirm('Hapus jurnal ini? (Foto di Google Drive tidak ikut terhapus.)', function() {
+        appState.jurnalSekolah = (appState.jurnalSekolah || []).filter(function(x) { return x.id_jurnal !== id; });
+        closeModal('modalJurnal');
+        refreshJurnalViews();
+        cloudDeleteRow('Jurnal_Sekolah', 'id_jurnal', id);
+      });
     }
 
     function renderMasterScheduleList() {
@@ -2344,14 +2397,14 @@
       document.getElementById('npPreview').innerHTML = html;
     }
 
-    function saveNewPreset() {
+    function saveNewPreset(confirmed) {
       const name = document.getElementById('npName').value.replace(/[<>"]/g, '').trim();
       if (!name) { alert('Isi nama preset.'); return; }
       const presets = JSON.parse(JSON.stringify(getPresets()));
       if (Object.keys(presets).some(function(k) { return presets[k].name.toLowerCase() === name.toLowerCase(); })) { alert('Nama preset sudah dipakai.'); return; }
       const r = buildShiftedPreset();
       if (r.outOfDay) { alert('Geseran terlalu besar.'); return; }
-      if (r.overlap && !confirm(r.overlap + ' Tetap simpan?')) return;
+      if (r.overlap && confirmed !== true) { askConfirm(r.overlap + ' Tetap simpan?', function() { saveNewPreset(true); }); return; }
 
       const key = 'CUSTOM_' + Date.now();
       presets[key] = { name: name, slots: r.slots, breaks: r.breaks };
@@ -2417,7 +2470,7 @@
       document.getElementById('modalSchedule').classList.remove('hidden');
     }
 
-    function saveScheduleItem() {
+    function saveScheduleItem(confirmed) {
       const editId = document.getElementById('schedEditId').value;
       const scope = document.getElementById('schedScope').value;
       const isRutin = scope === 'RUTIN';
@@ -2428,7 +2481,7 @@
       const id = (editId && !moved) ? editId : ((isRutin ? 'JR-' : 'AG-') + Date.now());
       const isLes = document.getElementById('schedCategory').value === 'Les';
       const studentId = isLes ? document.getElementById('schedStudent').value : '';
-      if (isLes && !studentId && !confirm('Siswa les belum dipilih. Tetap simpan?')) return;
+      if (isLes && !studentId && confirmed !== true) { askConfirm('Siswa les belum dipilih. Tetap simpan?', function() { saveScheduleItem(true); }); return; }
 
       const obj = {
         id: id,
@@ -2480,17 +2533,19 @@
     function deleteCurrentSchedule() {
       const id = document.getElementById('schedEditId').value;
       const scope = document.getElementById('schedOldScope').value;
-      if (!id || !confirm('Hapus jadwal ini?')) return;
-      if (scope === 'RUTIN') {
-        appState.jadwalRutin = (appState.jadwalRutin||[]).filter(function(j) { return j.id !== id; });
-        cloudDeleteRow('Jadwal_Rutin', 'id', id);
-      } else {
-        appState.agendaKhusus = (appState.agendaKhusus||[]).filter(function(a) { return a.id !== id; });
-        cloudDeleteRow('Agenda_Khusus', 'id', id);
-      }
-      closeModal('modalSchedule');
-      renderTodayDashboard();
-      renderMasterScheduleList();
+      if (!id) return;
+      askConfirm('Hapus jadwal ini?', function() {
+        if (scope === 'RUTIN') {
+          appState.jadwalRutin = (appState.jadwalRutin||[]).filter(function(j) { return j.id !== id; });
+          cloudDeleteRow('Jadwal_Rutin', 'id', id);
+        } else {
+          appState.agendaKhusus = (appState.agendaKhusus||[]).filter(function(a) { return a.id !== id; });
+          cloudDeleteRow('Agenda_Khusus', 'id', id);
+        }
+        closeModal('modalSchedule');
+        renderTodayDashboard();
+        renderMasterScheduleList();
+      });
     }
 
     function toggleSchedScopeFields() {
@@ -2564,6 +2619,13 @@
         const btn = document.getElementById('catBtn-' + s);
         if (btn) btn.className = s === sub ? 'py-2 rounded-lg bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400' : 'py-2 rounded-lg text-slate-500';
       });
+    }
+
+    // Pengganti confirm() bawaan, yang bisa diblokir di sebagian browser/APK
+    function askConfirm(message, onYes) {
+      document.getElementById('confirmText').textContent = message;
+      document.getElementById('confirmYes').onclick = function() { closeModal('modalConfirm'); onYes(); };
+      document.getElementById('modalConfirm').classList.remove('hidden');
     }
 
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
